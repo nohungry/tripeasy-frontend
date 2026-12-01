@@ -20,6 +20,7 @@ const apiUrl_orders = `${baseUrl}/api/${version}/user/orders`;
 const apiUrl_points = `${baseUrl}/api/${version}/user/points`;
 const apiUrl_automation = `${baseUrl}/api/${version}/user/automation`;
 const apiUrl_collection = `${baseUrl}/api/${version}/user/collection`;
+const apiUrl_admin = `${baseUrl}/api/${version}/admin`;
 
 // 401 統一處理：凡是「有帶 Authorization」的請求回 401，一律登出、標記 sessionExpired、
 // 顯示「登入已過期」。排除 /login/status、/login/email、/login/google：
@@ -46,7 +47,8 @@ function isMemberApi(config) {
     url.startsWith(apiUrl_orders) ||
     url.startsWith(apiUrl_points) ||
     url.startsWith(apiUrl_automation) ||
-    url.startsWith(apiUrl_collection)
+    url.startsWith(apiUrl_collection) ||
+    url.startsWith(apiUrl_admin)
   );
 }
 
@@ -377,6 +379,39 @@ export async function get_tracking_regions() {
     axios.get(`${apiUrl_automation}/regions`, { headers: authHeaders() })
   );
   return res.data.data ?? [];
+}
+
+// ---------- P6a 後台：會員 ----------
+
+// [GET] 後台會員列表：{ data, total }。keyword、role 為空時不送（role 帶空字串後端回 400）；limit 上限 50
+export async function get_admin_members({ keyword, role, page = 1, limit = 20 } = {}) {
+  const params = { page, limit };
+  const kw = typeof keyword === 'string' ? keyword.trim() : '';
+  if (kw !== '') params.keyword = kw;
+  if (role) params.role = role;
+  const res = await tradeRequest(() =>
+    axios.get(`${apiUrl_admin}/members`, { headers: authHeaders(), params })
+  );
+  return res.data.data ?? { data: [], total: 0 };
+}
+
+// [GET] 後台會員詳情：回傳 user_adminList 的一列（中文欄位名）；查無回 null
+export async function get_admin_member(userId) {
+  const res = await tradeRequest(() =>
+    axios.get(`${apiUrl_admin}/members/${encodeURIComponent(userId)}`, {
+      headers: authHeaders(),
+      params: { lang: 'zh-TW' },
+    })
+  );
+  return res.data.data?.data?.[0] ?? null;
+}
+
+// [PATCH] 後台修改會員角色
+export async function patch_member_roles(userIds, role) {
+  const res = await tradeRequest(() =>
+    axios.patch(`${apiUrl_admin}/members/roles`, { user_ids: userIds, role }, { headers: authHeaders() })
+  );
+  return res.data.data;
 }
 
 // [GET] 我的訂單列表：{ data, total }。呼叫端明確傳 limit（後端預設 4）

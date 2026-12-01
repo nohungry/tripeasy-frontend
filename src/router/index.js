@@ -178,13 +178,13 @@ const router = createRouter({
             {
               path: 'members',
               name: 'adminMembers',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/membersPage.vue'),
               meta: { permission: 'member:read' },
             },
             {
               path: 'members/:user_id',
               name: 'adminMemberDetail',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/memberDetailPage.vue'),
               meta: { permission: 'member:read' },
             },
             //網站管理（只有 admin，不在選單）

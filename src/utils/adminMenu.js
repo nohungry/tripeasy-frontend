@@ -13,3 +13,9 @@ export const ADMIN_MENU = [
   { key: 'orders', label: '訂單管理', route: 'adminOrders', permission: 'order:read' },
   { key: 'members', label: '會員管理', route: 'adminMembers', permission: 'member:read' },
 ];
+
+// 會員管理頁的角色中文名稱（含一般會員；ROLE_LABELS 只給工作人員標籤用）
+export const MEMBER_ROLE_LABELS = { ...ROLE_LABELS, User: '一般會員' };
+
+// 可指派的角色（順序即下拉順序）
+export const ASSIGNABLE_ROLES = ['admin', 'product_manager', 'marketing', 'support', 'User'];
