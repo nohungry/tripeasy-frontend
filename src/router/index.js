@@ -136,6 +136,8 @@ const router = createRouter({
           path: 'manage',
           component: AdminLayout,
           children: [
+            //後台根路徑：轉到儀表板（守衛在儀表板判斷）
+            { path: '', redirect: { name: 'dashboard' } },
             //儀表板（所有工作人員）
             {
               path: 'dashboard',
@@ -270,8 +272,9 @@ router.beforeEach(async (to) => {
   // 後台守衛：只在目標路由（含父層）帶 meta.permission／staff／roles 時生效
   const guards = to.matched.map((r) => r.meta).filter((m) => m.permission || m.staff || m.roles);
   if (guards.length > 0) {
-    if (!localStorage.getItem('authToken') || statusRes?.unauthorized) {
-      if (statusRes?.unauthorized) userStore.logout();
+    // token 無效或過期（預取回 401，結果記在 store，不論哪種導覽順序）→ 登出並導登入頁
+    if (!localStorage.getItem('authToken') || userStore.statusUnauthorized) {
+      if (userStore.statusUnauthorized) userStore.logout();
       return '/admin/login';
     }
     const allowed = guards.every(

@@ -12,6 +12,8 @@ export const userStore = reactive({
   role: null,
   permissions: [],
   statusLoaded: false,
+  // 預取 login/status 回 401（token 無效或過期）；不寫 localStorage，logout 清掉
+  statusUnauthorized: false,
 
   get isStaff() {
     return this.permissions.length > 0;
@@ -25,6 +27,7 @@ export const userStore = reactive({
     this.role = user?.role ?? null;
     this.permissions = Array.isArray(user?.permissions) ? user.permissions : [];
     this.statusLoaded = true;
+    this.statusUnauthorized = false;
   },
 
   login(user) {
@@ -58,5 +61,6 @@ export const userStore = reactive({
     this.role = null;
     this.permissions = [];
     this.statusLoaded = false;
+    this.statusUnauthorized = false;
   },
 });

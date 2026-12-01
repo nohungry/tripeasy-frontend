@@ -106,7 +106,7 @@
           </div>
         </div>
 
-        <router-link to="/admin/userprofile"
+        <router-link v-if="!userStore.isStaff" to="/admin/userprofile"
           ><img class="img_dropdown" src="@/assets/img/icon/arrow-right.svg" alt="下拉式按鈕"
         /></router-link>
       </div>

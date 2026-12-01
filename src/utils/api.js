@@ -443,9 +443,8 @@ export function post_user_SignUp(
     });
 }
 
-// 登入成功後再取一次角色與權限；工作人員進後台儀表板，其餘照舊進會員中心
-async function goAfterLogin() {
-  await refreshUserStatus();
+// 登入成功後（角色與權限已在成功提示前取得）；工作人員進後台儀表板，其餘照舊進會員中心
+function goAfterLogin() {
   router.push(userStore.isStaff ? { name: 'dashboard' } : '/admin/userprofile');
 }
 
@@ -456,7 +455,7 @@ export function post_user_LoginEmail(signUpEmail_txt, signUpPwd_txt, onComplete)
       email: signUpEmail_txt,
       password: signUpPwd_txt,
     })
-    .then((res) => {
+    .then(async (res) => {
       localStorage.setItem('authToken', res.data.data.token);
       localStorage.setItem('userName', res.data.data.user.name);
       localStorage.setItem(
@@ -472,6 +471,9 @@ export function post_user_LoginEmail(signUpEmail_txt, signUpPwd_txt, onComplete)
         avatar_url: res.data.data.user.avatar_url,
         level: res.data.data.level.name,
       });
+
+      // 先取角色與權限，Header 在成功提示的幾秒內就是正確版本
+      await refreshUserStatus();
 
       Swal.fire({
         icon: 'success',
@@ -504,7 +506,7 @@ export function post_user_LoginGoogle(code) {
     .post(`${apiUrl}/login/google`, {
       code: code,
     })
-    .then((res) => {
+    .then(async (res) => {
       localStorage.setItem('authToken', res.data.data.token);
       localStorage.setItem('userName', res.data.data.user.name);
       localStorage.setItem(
@@ -519,6 +521,9 @@ export function post_user_LoginGoogle(code) {
         avatar_url: res.data.data.user.avatar_url,
         level: res.data.data.level.name,
       });
+
+      // 先取角色與權限，Header 在成功提示的幾秒內就是正確版本
+      await refreshUserStatus();
 
       //func.checkLoginStatus();
       Swal.fire({
@@ -645,6 +650,7 @@ export async function refreshUserStatus() {
   } else {
     userStore.role = null;
     userStore.permissions = [];
+    userStore.statusUnauthorized = !!res.unauthorized;
     userStore.statusLoaded = !!res.unauthorized;
   }
   return res;
