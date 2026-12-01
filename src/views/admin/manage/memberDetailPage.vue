@@ -4,6 +4,7 @@
     <h2>會員詳情</h2>
 
     <p v-if="notFound" class="empty">查無此會員</p>
+    <p v-else-if="loadFailed" class="empty">會員資料載入失敗，請稍後再試</p>
     <dl v-else-if="member" class="info">
       <dt>姓名</dt>
       <dd>{{ member['名稱'] }}</dd>
@@ -38,6 +39,7 @@ import { ASSIGNABLE_ROLES, MEMBER_ROLE_LABELS } from '@/utils/adminMenu.js';
 const route = useRoute();
 const member = ref(null);
 const notFound = ref(false);
+const loadFailed = ref(false);
 const selectedRole = ref('');
 const saving = ref(false);
 let requestSeq = 0;
@@ -53,6 +55,7 @@ async function load() {
   const seq = ++requestSeq;
   member.value = null;
   notFound.value = false;
+  loadFailed.value = false;
   try {
     const row = await get_admin_member(userId.value);
     if (seq !== requestSeq) return;
@@ -63,7 +66,10 @@ async function load() {
     member.value = row;
     selectedRole.value = row['角色'];
   } catch (error) {
-    if (seq === requestSeq && error.response?.status === 404) notFound.value = true;
+    if (seq !== requestSeq || error?.sessionExpired) return;
+    const status = error.response?.status;
+    if (status === 400 || status === 404) notFound.value = true;
+    else loadFailed.value = true;
   }
 }
 

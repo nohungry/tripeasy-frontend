@@ -207,11 +207,13 @@ function authHeaders() {
 }
 
 // 錯誤處理同 postTourWrite：401（sessionExpired）直接 rethrow；其他顯示後端 message 的錯誤框再 rethrow
-async function tradeRequest(request) {
+// silentStatuses：這些狀態碼不跳錯誤框（由呼叫端自行顯示行內訊息），仍 rethrow
+async function tradeRequest(request, { silentStatuses = [] } = {}) {
   try {
     return await request();
   } catch (error) {
     if (error?.sessionExpired) throw error;
+    if (silentStatuses.includes(error.response?.status)) throw error;
     let data = error.response?.data;
     // responseType: 'text' 的請求，錯誤回應 body 是字串；嘗試解析成 JSON 才讀得到 status／message
     if (typeof data === 'string') {
@@ -395,13 +397,15 @@ export async function get_admin_members({ keyword, role, page = 1, limit = 20 } 
   return res.data.data ?? { data: [], total: 0 };
 }
 
-// [GET] 後台會員詳情：回傳 user_adminList 的一列（中文欄位名）；查無回 null
+// [GET] 後台會員詳情：回傳 user_adminList 的一列（中文欄位名）；查無（400、404）時 rethrow 且不跳錯誤框
 export async function get_admin_member(userId) {
-  const res = await tradeRequest(() =>
-    axios.get(`${apiUrl_admin}/members/${encodeURIComponent(userId)}`, {
-      headers: authHeaders(),
-      params: { lang: 'zh-TW' },
-    })
+  const res = await tradeRequest(
+    () =>
+      axios.get(`${apiUrl_admin}/members/${encodeURIComponent(userId)}`, {
+        headers: authHeaders(),
+        params: { lang: 'zh-TW' },
+      }),
+    { silentStatuses: [400, 404] }
   );
   return res.data.data?.data?.[0] ?? null;
 }
