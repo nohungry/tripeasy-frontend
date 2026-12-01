@@ -215,7 +215,7 @@ async function tradeRequest(request) {
     if (typeof data === 'string') {
       try {
         data = JSON.parse(data);
-      } catch (parseError) {
+      } catch {
         data = null;
       }
     }
@@ -443,6 +443,12 @@ export function post_user_SignUp(
     });
 }
 
+// 登入成功後再取一次角色與權限；工作人員進後台儀表板，其餘照舊進會員中心
+async function goAfterLogin() {
+  await refreshUserStatus();
+  router.push(userStore.isStaff ? { name: 'dashboard' } : '/admin/userprofile');
+}
+
 // [POST] 編號 02 : 使用者登入 - Email 登入
 export function post_user_LoginEmail(signUpEmail_txt, signUpPwd_txt, onComplete) {
   axios
@@ -474,7 +480,7 @@ export function post_user_LoginEmail(signUpEmail_txt, signUpPwd_txt, onComplete)
         scrollbarPadding: false,
         timer: 3000,
         timerProgressBar: true,
-      }).then(() => router.push('/admin/userprofile'));
+      }).then(() => goAfterLogin());
     })
     .catch((error) => {
       console.log(error);
@@ -522,7 +528,7 @@ export function post_user_LoginGoogle(code) {
         scrollbarPadding: false,
         timer: 3000,
         timerProgressBar: true,
-      }).then(() => router.push('/admin/userprofile'));
+      }).then(() => goAfterLogin());
     })
     .catch((error) => {
       Swal.fire({
@@ -629,6 +635,21 @@ export function get_user_captcha() {
     });
 }
 
+// 取一次 login/status 並只把 role、permissions、statusLoaded 寫進 store。
+// 失敗（401、網路錯誤）時不登出、不導向：permissions 維持 []；
+// 只有 401 這種確定的結果才標記 statusLoaded，網路錯誤留待下次導覽重試。
+export async function refreshUserStatus() {
+  const res = await get_user_status();
+  if (res.isLoggedIn) {
+    userStore.setStatus(res.user);
+  } else {
+    userStore.role = null;
+    userStore.permissions = [];
+    userStore.statusLoaded = !!res.unauthorized;
+  }
+  return res;
+}
+
 // [GET] 編號 09 : 驗證使用者登入狀態
 export async function get_user_status() {
   try {
@@ -654,18 +675,14 @@ export async function get_user_status() {
 
 // [GET] 編號 10 : 使用者用戶資料呈現
 export async function get_user_Profile() {
-  try {
-    const res = await axios.get(`${apiUrl_userprofile}/info`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('authToken')}`,
-      },
-    });
-    userStore.status(res.data);
+  const res = await axios.get(`${apiUrl_userprofile}/info`, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('authToken')}`,
+    },
+  });
+  userStore.status(res.data);
 
-    return res.data;
-  } catch (err) {
-    throw err; // ✅ 讓呼叫端也可以 catch 到錯誤
-  }
+  return res.data;
 }
 
 // [PATCH] 編號 11 : 使用者用戶資料修改

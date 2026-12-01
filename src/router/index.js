@@ -1,11 +1,12 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import HomeView from '../views/HomeView.vue';
 import * as api from '../utils/api';
 import { userStore } from '../stores/userStore';
 
 //版型設置
 import HomeLayout from '../layouts/HomeLayout.vue';
 import CartLayout from '../layouts/CartLayout.vue';
+import AdminLayout from '../layouts/AdminLayout.vue';
+import AdminPlaceholder from '../views/admin/manage/AdminPlaceholderPage.vue';
 
 
 const requireAuth = async (to, from, next) => {
@@ -130,33 +131,79 @@ const router = createRouter({
           component: () => import('../views/admin/personalOrder.vue'),
           beforeEnter: requireAuth,
         },
-        //管理者中心(管理者功能)
+        //管理者中心(管理者功能)：獨立版面，路由名稱、path、meta 見 P6a 共用約定
         {
           path: 'manage',
+          component: AdminLayout,
           children: [
-            //網站管理
-            {
-              path: 'website',
-              name: 'website',
-              component: () => import('../views/admin/manage/websiteSetting.vue'),
-            },
-            //儀表板分析
+            //儀表板（所有工作人員）
             {
               path: 'dashboard',
               name: 'dashboard',
               component: () => import('../views/admin/manage/dashboardPage.vue'),
+              meta: { staff: true },
             },
-            //權限設定
+            {
+              path: 'products',
+              name: 'adminProducts',
+              component: AdminPlaceholder,
+              meta: { permission: 'product:read' },
+            },
+            {
+              path: 'products/new',
+              name: 'adminProductNew',
+              component: AdminPlaceholder,
+              meta: { permission: 'product:write' },
+            },
+            {
+              path: 'products/:tour_id/edit',
+              name: 'adminProductEdit',
+              component: AdminPlaceholder,
+              meta: { permission: 'product:write' },
+            },
+            {
+              path: 'orders',
+              name: 'adminOrders',
+              component: AdminPlaceholder,
+              meta: { permission: 'order:read' },
+            },
+            {
+              path: 'orders/:order_id',
+              name: 'adminOrderDetail',
+              component: AdminPlaceholder,
+              meta: { permission: 'order:read' },
+            },
+            {
+              path: 'members',
+              name: 'adminMembers',
+              component: AdminPlaceholder,
+              meta: { permission: 'member:read' },
+            },
+            {
+              path: 'members/:user_id',
+              name: 'adminMemberDetail',
+              component: AdminPlaceholder,
+              meta: { permission: 'member:read' },
+            },
+            //網站管理（只有 admin，不在選單）
+            {
+              path: 'website',
+              name: 'website',
+              component: () => import('../views/admin/manage/websiteSetting.vue'),
+              meta: { roles: ['admin'] },
+            },
+            //權限設定改由後台會員頁處理
             {
               path: 'role',
               name: 'role',
-              component: () => import('../views/admin/manage/roleSetting.vue'),
+              redirect: { name: 'adminMembers' },
             },
-            //客服
+            //客服（只有 admin，不在選單）
             {
               path: 'service',
               name: 'service',
               component: () => import('../views/admin/manage/serviceSetting.vue'),
+              meta: { roles: ['admin'] },
             },
             //自動化設定
             {
@@ -197,7 +244,7 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
   const authPages = ['/admin/login', '/admin/register'];
 
   if (to.meta.title) {
@@ -206,15 +253,37 @@ router.beforeEach(async (to, from, next) => {
     document.title = 'TripEasy 旅遊電商';
   }
 
+  // 有 token 且還沒取過角色與權限：先取一次（失敗不登出、不導向，permissions 維持 []）
+  let statusRes = null;
+  if (!userStore.statusLoaded && localStorage.getItem('authToken')) {
+    statusRes = await api.refreshUserStatus();
+  }
+
   if (authPages.includes(to.path) && localStorage.getItem('authToken')) {
-    const result = await api.get_user_status();
+    const result = statusRes ?? (await api.get_user_status());
 
     if (result.isLoggedIn) {
-      return next('/admin/userprofile');
+      return userStore.isStaff ? { name: 'dashboard' } : '/admin/userprofile';
     }
   }
 
-  return next();
+  // 後台守衛：只在目標路由（含父層）帶 meta.permission／staff／roles 時生效
+  const guards = to.matched.map((r) => r.meta).filter((m) => m.permission || m.staff || m.roles);
+  if (guards.length > 0) {
+    if (!localStorage.getItem('authToken') || statusRes?.unauthorized) {
+      if (statusRes?.unauthorized) userStore.logout();
+      return '/admin/login';
+    }
+    const allowed = guards.every(
+      (m) =>
+        (!m.permission || userStore.can(m.permission)) &&
+        (!m.staff || userStore.isStaff) &&
+        (!m.roles || m.roles.includes(userStore.role))
+    );
+    if (!allowed) return userStore.isStaff ? { name: 'dashboard' } : '/';
+  }
+
+  return true;
 });
 
 export default router;

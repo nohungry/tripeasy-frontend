@@ -8,6 +8,24 @@ export const userStore = reactive({
     localStorage.getItem('userPicture') ||
     new URL('@/assets/img/default_people.png', import.meta.url).href,
   levelName: localStorage.getItem('levelName') || '初心旅人',
+  // 角色與權限只放記憶體（不寫 localStorage），由 login/status 或登入回應填入
+  role: null,
+  permissions: [],
+  statusLoaded: false,
+
+  get isStaff() {
+    return this.permissions.length > 0;
+  },
+
+  can(perm) {
+    return this.permissions.includes(perm);
+  },
+
+  setStatus(user) {
+    this.role = user?.role ?? null;
+    this.permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+    this.statusLoaded = true;
+  },
 
   login(user) {
     localStorage.setItem('authToken', user.token);
@@ -37,5 +55,8 @@ export const userStore = reactive({
     this.userName = '使用者';
     this.userPicture = new URL('@/assets/img/default_people.png', import.meta.url).href;
     this.levelName = '初心旅人';
+    this.role = null;
+    this.permissions = [];
+    this.statusLoaded = false;
   },
 });
