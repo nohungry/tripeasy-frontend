@@ -85,7 +85,12 @@
       </div>
 
       <div class="nav-dropdown">
-        <div class="nav-toggle" :class="{ active: navOpen }" @click="navOpen = !navOpen">
+        <div
+          class="nav-toggle"
+          data-testid="header-mobile-toggle"
+          :class="{ active: navOpen }"
+          @click="navOpen = !navOpen"
+        >
           <span class="nav-toggle-icon"></span>
         </div>
       </div>
@@ -106,7 +111,10 @@
           </div>
         </div>
 
-        <router-link v-if="!userStore.isStaff" to="/admin/userprofile"
+        <router-link
+          v-if="!userStore.isStaff"
+          to="/admin/userprofile"
+          data-testid="header-mobile-profile-link"
           ><img class="img_dropdown" src="@/assets/img/icon/arrow-right.svg" alt="下拉式按鈕"
         /></router-link>
       </div>
