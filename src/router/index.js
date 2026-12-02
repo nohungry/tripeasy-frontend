@@ -128,8 +128,7 @@ const router = createRouter({
         {
           path: 'personalOrder',
           name: 'personalOrder',
-          component: () => import('../views/admin/personalOrder.vue'),
-          beforeEnter: requireAuth,
+          redirect: { name: 'userprofile', query: { tab: 'orders' } },
         },
         //管理者中心(管理者功能)：獨立版面，路由名稱、path、meta 見 P6a 共用約定
         {
@@ -166,13 +165,13 @@ const router = createRouter({
             {
               path: 'orders',
               name: 'adminOrders',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/ordersPage.vue'),
               meta: { permission: 'order:read' },
             },
             {
               path: 'orders/:order_id',
               name: 'adminOrderDetail',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/orderDetailPage.vue'),
               meta: { permission: 'order:read' },
             },
             {

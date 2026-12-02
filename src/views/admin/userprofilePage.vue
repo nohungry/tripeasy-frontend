@@ -215,6 +215,15 @@
                   >
                     繼續付款
                   </button>
+                  <button
+                    v-if="order.can_continue_payment"
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    data-testid="order-cancel-button"
+                    @click="cancelOrder(order)"
+                  >
+                    取消訂單
+                  </button>
                 </div>
                 <div v-if="openDetailId === order.order_id" class="order-detail" data-testid="order-detail">
                   <template v-if="detail">
@@ -519,7 +528,7 @@ export default {
     selectTab(label) {
       const tab = Object.keys(TAB_KEYS).find((key) => TAB_KEYS[key] === label);
       if (tab && tabLabel(this.$route.query.tab) !== label) {
-        this.$router.replace({ query: { tab } });
+        this.$router.push({ query: { tab } });
       }
     },
     async fetchPreference() {
@@ -626,6 +635,25 @@ export default {
         // 錯誤提示已在 api 內顯示；還原展開狀態，避免卡在「載入中…」
         if (this.openDetailId === order.order_id) this.openDetailId = null;
       }
+    },
+    // 取消待付款訂單：確認後打會員端 API，成功或 409（含已逾時，後端已把狀態寫成 4）都重新載入列表
+    async cancelOrder(order) {
+      const confirmed = await Swal.fire({
+        icon: 'warning',
+        title: '確定要取消這筆訂單嗎？',
+        showCancelButton: true,
+        confirmButtonText: '確定取消',
+        cancelButtonText: '返回',
+        scrollbarPadding: false,
+      });
+      if (!confirmed.isConfirmed) return;
+      try {
+        await api.post_cancel_order(order.order_id);
+      } catch (error) {
+        // 錯誤提示已在 api 內顯示；狀態已與頁面不一致時（409）重新載入
+        if (error?.sessionExpired || error.response?.status !== 409) return;
+      }
+      this.fetchOrders(this.ordersPage);
     },
     continuePayment(order) {
       this.$router.push({ name: 'pay', query: { order: order.order_id } });

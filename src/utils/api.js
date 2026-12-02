@@ -418,6 +418,59 @@ export async function patch_member_roles(userIds, role) {
   return res.data.data;
 }
 
+// ---------- P6a 後台：訂單 ----------
+
+// [GET] 後台訂單列表：{ data, total }。空篩選一律不送（空字串的 payment_status、date_from、date_to 後端回 400）；
+// statuses 是 payment_status 數字陣列，以逗號相連成一個參數；limit 上限 50
+export async function get_admin_orders({ statuses, keyword, dateFrom, dateTo, page = 1, limit = 20 } = {}) {
+  const params = { page, limit };
+  if (Array.isArray(statuses) && statuses.length > 0) params.payment_status = statuses.join(',');
+  const kw = typeof keyword === 'string' ? keyword.trim() : '';
+  if (kw !== '') params.keyword = kw;
+  if (dateFrom) params.date_from = dateFrom;
+  if (dateTo) params.date_to = dateTo;
+  const res = await tradeRequest(() =>
+    axios.get(`${apiUrl_admin}/orders`, { headers: authHeaders(), params })
+  );
+  return res.data.data ?? { data: [], total: 0 };
+}
+
+// [GET] 後台訂單詳情；查無（400、404）時 rethrow 且不跳錯誤框
+export async function get_admin_order(orderId) {
+  const res = await tradeRequest(
+    () =>
+      axios.get(`${apiUrl_admin}/orders/${encodeURIComponent(orderId)}`, {
+        headers: authHeaders(),
+      }),
+    { silentStatuses: [400, 404] }
+  );
+  return res.data.data;
+}
+
+// [POST] 後台退款
+export async function post_admin_refund(orderId) {
+  const res = await tradeRequest(() =>
+    axios.post(`${apiUrl_admin}/orders/${encodeURIComponent(orderId)}/refund`, {}, { headers: authHeaders() })
+  );
+  return res.data.data;
+}
+
+// [POST] 後台取消待付款訂單（409 會跳錯誤框並 rethrow，呼叫端要重新載入）
+export async function post_admin_cancel(orderId) {
+  const res = await tradeRequest(() =>
+    axios.post(`${apiUrl_admin}/orders/${encodeURIComponent(orderId)}/cancel`, {}, { headers: authHeaders() })
+  );
+  return res.data.data;
+}
+
+// [POST] 會員取消自己的待付款訂單（409 會跳錯誤框並 rethrow，呼叫端要重新載入）
+export async function post_cancel_order(orderId) {
+  const res = await tradeRequest(() =>
+    axios.post(`${apiUrl_orders}/${encodeURIComponent(orderId)}/cancel`, {}, { headers: authHeaders() })
+  );
+  return res.data.data;
+}
+
 // [GET] 我的訂單列表：{ data, total }。呼叫端明確傳 limit（後端預設 4）
 export async function get_orders({ page = 1, limit = 10 } = {}) {
   const res = await tradeRequest(() =>
