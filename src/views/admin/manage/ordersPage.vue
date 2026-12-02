@@ -4,7 +4,7 @@
 
     <form class="filters" @submit.prevent="onSearch">
       <input v-model="keywordInput" type="text" placeholder="訂單編號或會員 Email" />
-      <label v-for="opt in STATUS_OPTIONS" :key="opt.key" class="status-option">
+      <label v-for="opt in STATUS_OPTIONS" :key="opt.key" class="status-option" :title="opt.title">
         <input v-model="statusKeys" type="checkbox" :value="opt.key" />{{ opt.label }}
       </label>
       <label class="date-field">建立日期起<input v-model="dateFromInput" type="date" /></label>
@@ -54,13 +54,18 @@ import { get_admin_orders } from '@/utils/api.js';
 import { formatMoney, formatTime, statusText } from '@/utils/adminOrder.js';
 
 const LIMIT = 20;
-// 待付款對應 payment_status -1 與 0（與 status_label 一致）；已逾時是 payment_status = 4
+// 待付款對應 payment_status -1 與 0（與 status_label 一致）；已逾時是 payment_status = 4（只含已結轉者）
 const STATUS_OPTIONS = [
   { key: 'pending', label: '待付款', values: [-1, 0] },
   { key: 'paid', label: '已付款', values: [1] },
   { key: 'cancelled', label: '已取消', values: [2] },
   { key: 'refunded', label: '已退款', values: [3] },
-  { key: 'expired', label: '已逾時', values: [4] },
+  {
+    key: 'expired',
+    label: '已逾時（已結轉）',
+    title: '只含系統已標為逾時的訂單；尚未結轉的逾時訂單列在待付款',
+    values: [4],
+  },
 ];
 
 // 輸入中的值；按「搜尋」才套用（applied），分頁沿用套用後的條件
@@ -77,11 +82,14 @@ let requestSeq = 0;
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / LIMIT)));
 
-async function load() {
+// 請求成功後才提交篩選與頁碼；失敗時保留上一次成功的篩選、頁碼與列表，畫面與狀態一致
+async function load(nextApplied = applied.value, nextPage = page.value) {
   const seq = ++requestSeq;
   try {
-    const res = await get_admin_orders({ ...applied.value, page: page.value, limit: LIMIT });
+    const res = await get_admin_orders({ ...nextApplied, page: nextPage, limit: LIMIT });
     if (seq !== requestSeq) return; // 較舊的回應不覆蓋新的
+    applied.value = nextApplied;
+    page.value = nextPage;
     orders.value = res.data;
     total.value = res.total;
     loaded.value = true;
@@ -91,22 +99,22 @@ async function load() {
 }
 
 function onSearch() {
-  applied.value = {
-    statuses: STATUS_OPTIONS.filter((o) => statusKeys.value.includes(o.key)).flatMap((o) => o.values),
-    keyword: keywordInput.value.trim(),
-    dateFrom: dateFromInput.value,
-    dateTo: dateToInput.value,
-  };
-  page.value = 1;
-  load();
+  load(
+    {
+      statuses: STATUS_OPTIONS.filter((o) => statusKeys.value.includes(o.key)).flatMap((o) => o.values),
+      keyword: keywordInput.value.trim(),
+      dateFrom: dateFromInput.value,
+      dateTo: dateToInput.value,
+    },
+    1
+  );
 }
 
 function goPage(next) {
-  page.value = next;
-  load();
+  load(applied.value, next);
 }
 
-onMounted(load);
+onMounted(() => load());
 </script>
 
 <style scoped>

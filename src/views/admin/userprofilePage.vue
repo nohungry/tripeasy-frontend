@@ -220,6 +220,7 @@
                     type="button"
                     class="btn btn-outline-danger btn-sm"
                     data-testid="order-cancel-button"
+                    :disabled="cancelBusy"
                     @click="cancelOrder(order)"
                   >
                     取消訂單
@@ -394,6 +395,7 @@ import FooterComponent from '@/components/FooterComponent.vue';
 import * as func from '@/utils/function.js';
 import * as api from '@/utils/api.js';
 import Swal from 'sweetalert2';
+import { statusText } from '@/utils/adminOrder.js';
 
 // ?tab= 對應的分頁；未知或缺少 → info
 const TAB_KEYS = { info: '會員資訊', level: '會員等級', preference: '個人偏好設定', orders: '個人訂單查看' };
@@ -413,6 +415,7 @@ export default {
   components: { HeaderComponent, FooterComponent },
   data() {
     return {
+      cancelBusy: false,
       isEditable: {
         name: false,
         new: false,
@@ -638,29 +641,35 @@ export default {
     },
     // 取消待付款訂單：確認後打會員端 API，成功或 409（含已逾時，後端已把狀態寫成 4）都重新載入列表
     async cancelOrder(order) {
-      const confirmed = await Swal.fire({
-        icon: 'warning',
-        title: '確定要取消這筆訂單嗎？',
-        showCancelButton: true,
-        confirmButtonText: '確定取消',
-        cancelButtonText: '返回',
-        scrollbarPadding: false,
-      });
-      if (!confirmed.isConfirmed) return;
+      if (this.cancelBusy) return;
+      this.cancelBusy = true; // 防連點：確認框開著與請求處理中都不能再按
       try {
-        await api.post_cancel_order(order.order_id);
-      } catch (error) {
-        // 錯誤提示已在 api 內顯示；狀態已與頁面不一致時（409）重新載入
-        if (error?.sessionExpired || error.response?.status !== 409) return;
+        const confirmed = await Swal.fire({
+          icon: 'warning',
+          title: '確定要取消這筆訂單嗎？',
+          showCancelButton: true,
+          confirmButtonText: '確定取消',
+          cancelButtonText: '返回',
+          scrollbarPadding: false,
+        });
+        if (!confirmed.isConfirmed) return;
+        try {
+          await api.post_cancel_order(order.order_id);
+        } catch (error) {
+          // 錯誤提示已在 api 內顯示；狀態已與頁面不一致時（409）重新載入
+          if (error?.sessionExpired || error.response?.status !== 409) return;
+        }
+        await this.fetchOrders(this.ordersPage);
+      } finally {
+        this.cancelBusy = false;
       }
-      this.fetchOrders(this.ordersPage);
     },
     continuePayment(order) {
       this.$router.push({ name: 'pay', query: { order: order.order_id } });
     },
     // 前端不比對時間（F1）：只讀後端的 is_overdue
     orderStatusText(order) {
-      return order.is_overdue ? '已逾時' : order.status_label;
+      return statusText(order);
     },
     formatTime(value) {
       return value ? new Date(value).toLocaleString('zh-TW', { hour12: false }) : '';

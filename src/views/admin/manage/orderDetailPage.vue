@@ -163,7 +163,15 @@ function cancel() {
   return confirmThen('確定要取消這筆訂單嗎？', '只能取消待付款的訂單', post_admin_cancel);
 }
 
-watch(orderId, load, { immediate: true });
+// 換訂單時先清掉舊內容，避免新訂單載入前顯示舊訂單（比照 memberDetailPage）
+watch(
+  orderId,
+  () => {
+    order.value = null;
+    load();
+  },
+  { immediate: true }
+);
 </script>
 
 <style scoped>
