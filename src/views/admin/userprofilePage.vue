@@ -231,7 +231,7 @@
                     <div class="detail-title">品項</div>
                     <ul>
                       <li v-for="item in detail.items" :key="item.order_item_id">
-                        {{ item.title }} × {{ item.quantity }}　NT${{ formatMoney(item.total_price) }}
+                        {{ item.title }} × {{ item.quantity }}&#12288;NT${{ formatMoney(item.total_price) }}
                       </li>
                     </ul>
                     <div class="detail-title">收件資料</div>
@@ -239,14 +239,14 @@
                     <div>電話：{{ detail.shipping.phone || '—' }}</div>
                     <div class="detail-title">折扣</div>
                     <div v-if="detail.money.discount_type !== 'none'" data-testid="order-discount">
-                      {{ DISCOUNT_LABELS[detail.money.discount_type] ?? detail.money.discount_type }}　-NT${{ formatMoney(detail.money.discount_amount) }}
+                      {{ DISCOUNT_LABELS[detail.money.discount_type] ?? detail.money.discount_type }}&#12288;-NT${{ formatMoney(detail.money.discount_amount) }}
                     </div>
                     <div v-else data-testid="order-discount">無</div>
                     <div class="detail-title">付款紀錄</div>
                     <div v-if="detail.payments.length === 0">尚無付款紀錄</div>
                     <ul v-else>
                       <li v-for="(p, idx) in detail.payments" :key="idx">
-                        {{ formatTime(p.created_at) }}　{{ p.result }}
+                        {{ formatTime(p.created_at) }}&#12288;{{ p.result }}
                       </li>
                     </ul>
                   </template>
@@ -553,7 +553,7 @@ export default {
           maxPrice: tracking.max_price ?? '',
         };
         this.prefLoaded = true;
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
       }
     },
@@ -566,7 +566,7 @@ export default {
           region: this.pref.region || undefined,
           maxPrice: this.pref.maxPrice === '' ? undefined : this.pref.maxPrice,
         });
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
         return;
       }
@@ -584,7 +584,7 @@ export default {
         if (seq !== this.levelSeq) return;
         this.level = level;
         this.levelLoaded = true;
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
       }
     },
@@ -597,7 +597,7 @@ export default {
         this.pointsTotal = res.total;
         this.pointsPage = page;
         this.pointsLoaded = true;
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
       }
     },
@@ -616,7 +616,7 @@ export default {
         this.ordersTotal = res.total;
         this.ordersPage = page;
         this.ordersLoaded = true;
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
       }
     },
@@ -634,7 +634,7 @@ export default {
       try {
         const detail = await api.get_order(order.order_id);
         if (this.openDetailId === order.order_id) this.detail = detail;
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示；還原展開狀態，避免卡在「載入中…」
         if (this.openDetailId === order.order_id) this.openDetailId = null;
       }
@@ -711,7 +711,7 @@ export default {
       if (!file) return;
       try {
         await api.patch_user_Avatar(file);
-      } catch (error) {
+      } catch {
         // 錯誤提示已在 api 內顯示
       } finally {
         event.target.value = ''; // 允許重選同一張
