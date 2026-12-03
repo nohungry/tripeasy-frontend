@@ -6,7 +6,6 @@ import { userStore } from '../stores/userStore';
 import HomeLayout from '../layouts/HomeLayout.vue';
 import CartLayout from '../layouts/CartLayout.vue';
 import AdminLayout from '../layouts/AdminLayout.vue';
-import AdminPlaceholder from '../views/admin/manage/AdminPlaceholderPage.vue';
 
 
 const requireAuth = async (to, from, next) => {
@@ -147,19 +146,19 @@ const router = createRouter({
             {
               path: 'products',
               name: 'adminProducts',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/productsPage.vue'),
               meta: { permission: 'product:read' },
             },
             {
               path: 'products/new',
               name: 'adminProductNew',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/productFormPage.vue'),
               meta: { permission: 'product:write' },
             },
             {
               path: 'products/:tour_id/edit',
               name: 'adminProductEdit',
-              component: AdminPlaceholder,
+              component: () => import('../views/admin/manage/productFormPage.vue'),
               meta: { permission: 'product:write' },
             },
             {

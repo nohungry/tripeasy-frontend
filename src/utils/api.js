@@ -463,6 +463,76 @@ export async function post_admin_cancel(orderId) {
   return res.data.data;
 }
 
+// ---------- P6a 後台：商品 ----------
+
+// [GET] 後台商品列表：{ data, total }（欄位是 tour_base 的中文鍵）。status、keyword、create_date 為空時不送
+// （create_date 空字串後端回 400）；limit 一律要送、上限 50；不送其他參數
+export async function get_admin_products({ status, keyword, createDate, page = 1, limit = 20 } = {}) {
+  const params = { page, limit };
+  if (status) params.status = status;
+  const kw = typeof keyword === 'string' ? keyword.trim() : '';
+  if (kw !== '') params.keyword = kw;
+  if (createDate) params.create_date = createDate;
+  const res = await tradeRequest(() =>
+    axios.get(`${apiUrl_admin}/product`, { headers: authHeaders(), params })
+  );
+  return res.data.data ?? { data: [], total: 0 };
+}
+
+// [GET] 後台商品詳情（tour_product、travel／food／hotel）；查無（400、404）時 rethrow 且不跳錯誤框
+export async function get_admin_product(tourId) {
+  const res = await tradeRequest(
+    () => axios.get(`${apiUrl_admin}/product/${encodeURIComponent(tourId)}`, { headers: authHeaders() }),
+    { silentStatuses: [400, 404] }
+  );
+  return res.data.data;
+}
+
+// [POST] 後台新增商品（multipart；Content-Type 交給 axios 帶 boundary）
+export async function post_admin_product(formData) {
+  const res = await tradeRequest(() =>
+    axios.post(`${apiUrl_admin}/product/add`, formData, { headers: authHeaders() })
+  );
+  return res.data.data;
+}
+
+// [PATCH] 後台編輯商品（欄位同新增，圖片為網址；不送 product_status）
+export async function patch_admin_product(tourId, body) {
+  await tradeRequest(() =>
+    axios.patch(`${apiUrl_admin}/product/${encodeURIComponent(tourId)}`, body, { headers: authHeaders() })
+  );
+}
+
+// [PATCH] 後台批次上下架：status 為 '1'（上架）或 '2'（下架）
+export async function patch_admin_product_status(tourIds, status) {
+  await tradeRequest(() =>
+    axios.patch(
+      `${apiUrl_admin}/product/status`,
+      { tour_ids: tourIds, tour_status: status },
+      { headers: authHeaders() }
+    )
+  );
+}
+
+// [DELETE] 後台批次刪除商品；409 不跳通用錯誤框，rethrow 讓呼叫端顯示被擋的行程與原因
+// （error.response.data.data.blocked 可能不存在：防禦用的 409 不帶 data）
+export async function delete_admin_products(tourIds) {
+  await tradeRequest(
+    () => axios.delete(`${apiUrl_admin}/product`, { headers: authHeaders(), data: { tour_ids: tourIds } }),
+    { silentStatuses: [409] }
+  );
+}
+
+// [POST] 後台上傳商品圖片（最多 10 張）：回傳與上傳順序相同的 [{ url }]
+export async function upload_product_images(files) {
+  const form = new FormData();
+  for (const file of files) form.append('images', file);
+  const res = await tradeRequest(() =>
+    axios.post(`${apiUrl_admin}/product/images`, form, { headers: authHeaders() })
+  );
+  return res.data.data;
+}
+
 // [POST] 會員取消自己的待付款訂單（409 會跳錯誤框並 rethrow，呼叫端要重新載入）
 export async function post_cancel_order(orderId) {
   const res = await tradeRequest(() =>
