@@ -168,7 +168,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, shallowReactive } from 'vue';
+import { computed, onMounted, ref, shallowReactive, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import {
@@ -224,6 +224,12 @@ function onTypeChange() {
   const allowed = ITEMS_OF_TYPE[form.value.product_type] ?? [];
   if (!allowed.includes(form.value.product_item)) form.value.product_item = allowed[0];
 }
+
+// 小分類改變時房型區塊會被拿掉再重建，檔案欄回到空白；room.file 也要一起清掉，畫面與實際送出的內容才一致
+watch(
+  () => form.value?.product_item,
+  () => form.value?.hotel?.rooms?.forEach((room) => (room.file = null))
+);
 
 const showDetail = computed(() => showChild('detail'));
 const showRestaurant = computed(() => showChild('restaurant'));
