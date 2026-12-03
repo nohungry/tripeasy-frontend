@@ -11,7 +11,12 @@
         <label>商品名稱<input v-model="form.product_name" type="text" /></label>
         <span class="field"
           >大分類
-          <select v-model="form.product_type" aria-label="大分類" :disabled="!isNew">
+          <select
+            v-model="form.product_type"
+            aria-label="大分類"
+            :disabled="!isNew"
+            @change="onTypeChange"
+          >
             <option value="tourgroup">旅遊團</option>
             <option value="backpacker">自助旅行</option>
           </select>
@@ -19,10 +24,7 @@
         <span class="field"
           >小分類
           <select v-model="form.product_item" aria-label="小分類" :disabled="!isNew">
-            <option value="travel">行程</option>
-            <option value="spot">景點</option>
-            <option value="food">餐廳</option>
-            <option value="hotel">飯店</option>
+            <option v-for="opt in itemOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
         </span>
         <span v-if="isNew" class="field"
@@ -180,10 +182,12 @@ import {
   FEATURE_IMAGE_KEYS,
   PRODUCT_IMAGE_KEYS,
   WEEKS,
+  childKind,
   detailToForm,
   emptyForm,
   formToFormData,
   formToPatchBody,
+  hasChild,
   imageLabel,
   newRoom,
 } from '@/utils/adminProduct.js';
@@ -202,18 +206,32 @@ const notFound = ref(false);
 const loadFailed = ref(false);
 const busy = ref(false);
 
-const showDetail = computed(() =>
-  isNew.value ? ['travel', 'spot'].includes(form.value.product_item) : form.value.hasDetail
+// 子表單依小分類顯示（新增看選的小分類；編輯還要詳情真的有該區塊）
+const showChild = (kind) =>
+  isNew.value ? childKind(form.value.product_item) === kind : hasChild(form.value, kind);
+// 新增時小分類依大分類限制（旅遊團只有行程；自助旅行只有景點／餐廳／飯店）。後端沒有交叉檢查，由這裡擋；
+// 編輯時兩個欄位都不能改，列出全部選項讓既有資料（含不符規則的）都能正確顯示
+const ITEM_LABELS = { travel: '行程', spot: '景點', food: '餐廳', hotel: '飯店' };
+const ITEMS_OF_TYPE = { tourgroup: ['travel'], backpacker: ['spot', 'food', 'hotel'] };
+const itemOptions = computed(() =>
+  (isNew.value ? (ITEMS_OF_TYPE[form.value.product_type] ?? []) : Object.keys(ITEM_LABELS)).map((value) => ({
+    value,
+    label: ITEM_LABELS[value],
+  }))
 );
-const showRestaurant = computed(() =>
-  isNew.value ? form.value.product_item === 'food' : form.value.hasRestaurant
-);
-const showHotel = computed(() =>
-  isNew.value ? form.value.product_item === 'hotel' : form.value.hasHotel
-);
+
+function onTypeChange() {
+  const allowed = ITEMS_OF_TYPE[form.value.product_type] ?? [];
+  if (!allowed.includes(form.value.product_item)) form.value.product_item = allowed[0];
+}
+
+const showDetail = computed(() => showChild('detail'));
+const showRestaurant = computed(() => showChild('restaurant'));
+const showHotel = computed(() => showChild('hotel'));
+// 新增：後端 /add 不分類別十個圖片欄位都必填；編輯：只有 travel／spot 有特色圖片
 const imageKeys = computed(() => {
   if (isNew.value) return ALL_IMAGE_KEYS;
-  return form.value.hasDetail ? [...PRODUCT_IMAGE_KEYS, ...FEATURE_IMAGE_KEYS] : PRODUCT_IMAGE_KEYS;
+  return showDetail.value ? [...PRODUCT_IMAGE_KEYS, ...FEATURE_IMAGE_KEYS] : PRODUCT_IMAGE_KEYS;
 });
 
 function onFile(key, event) {
@@ -246,7 +264,9 @@ async function uploadAll(entries) {
   }
 }
 
+// 只有小分類是飯店時才處理房型圖：切換小分類後殘留的房型檔不可上傳
 function roomEntries() {
+  if (form.value.product_item !== 'hotel') return [];
   return form.value.hotel.rooms
     .filter((room) => room.file)
     .map((room) => ({
@@ -280,9 +300,19 @@ async function submit() {
       await uploadAll([...entries, ...roomEntries()]);
       await patch_admin_product(tourId.value, formToPatchBody(form.value, form.value.images));
     }
-  } catch {
-    // 後端的錯誤訊息（400 驗證、409 重名等）已由 api.js 的錯誤框顯示；保留表單內容讓使用者修正
+  } catch (error) {
     busy.value = false;
+    if (error?.sessionExpired) return;
+    // axios 錯誤（400 驗證、409 重名、網路錯誤等）已由 api.js 的錯誤框顯示；保留表單內容讓使用者修正。
+    // 其他錯誤（程式本身丟的）不可靜默結束，顯示通用錯誤框
+    if (!error?.isAxiosError) {
+      await Swal.fire({
+        icon: 'error',
+        title: '儲存失敗',
+        text: '儲存時發生未預期的錯誤，請稍後再試一次。',
+        scrollbarPadding: false,
+      });
+    }
     return;
   }
   busy.value = false;

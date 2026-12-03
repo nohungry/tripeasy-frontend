@@ -61,6 +61,20 @@ function dateOut(input, original) {
   return input;
 }
 
+// 小分類 → 子資料種類：travel／spot 是 detail，food 是 restaurant，hotel 是 hotel
+export function childKind(item) {
+  if (item === 'travel' || item === 'spot') return 'detail';
+  if (item === 'food') return 'restaurant';
+  if (item === 'hotel') return 'hotel';
+  return null;
+}
+
+// 編輯時：這個行程的子資料是否該顯示與送出（小分類對應，且詳情真的有該區塊）
+export function hasChild(form, kind) {
+  if (childKind(form.product_item) !== kind) return false;
+  return { detail: form.hasDetail, restaurant: form.hasRestaurant, hotel: form.hasHotel }[kind];
+}
+
 const dayText = (value) => (value ? String(value).slice(0, 10) : '');
 
 export function emptyForm() {
@@ -247,15 +261,18 @@ export function formToPatchBody(form, images) {
     body[`product_img${i}`] = images[`product_img${i}`];
     body[`product_img${i}_desc`] = form[`product_img${i}_desc`];
   }
-  if (form.hasDetail) {
+  // 依小分類送對應的子資料；seed 的 food／hotel 行程同時有 tour_detail，後端 GET 會回 travel 區塊，
+  // 但後端 PATCH 對非對應的子物件一律 400，所以不能依「詳情有沒有該區塊」決定要送什麼。
+  // 沒送的子資料後端原樣保留。hasXxx 仍要成立（沒有該列的行程送了後端會回 404）
+  if (hasChild(form, 'detail')) {
     body.product_detail = { itinerary: form.detail.itinerary };
     for (let i = 1; i <= 3; i += 1) {
       body.product_detail[`feature_img${i}`] = images[`feature_img${i}`];
       body.product_detail[`feature_desc${i}`] = form.detail[`feature_desc${i}`];
     }
   }
-  if (form.hasRestaurant) body.product_restaurant = restaurantBody(form.restaurant);
-  if (form.hasHotel) body.product_hotel = hotelBody(form.hotel, { withIds: true });
+  if (hasChild(form, 'restaurant')) body.product_restaurant = restaurantBody(form.restaurant);
+  if (hasChild(form, 'hotel')) body.product_hotel = hotelBody(form.hotel, { withIds: true });
   return body;
 }
 
